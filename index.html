@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Release QA checklist · Crowd4Test QA Toolkit</title>
+<meta name="description" content="Run 30 manual QA checks for payments, mobile apps, web, accessibility, localization and AI support. Export a private Markdown report from your browser.">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#142d38;--muted:#496371;--line:#ccdadd;--teal:#006c60}
+body{margin:0;color:var(--ink);background:#f2f6f6;font:16px/1.52 system-ui,sans-serif}
+main,nav,header>div,footer{max-width:1060px;margin:auto;padding:0 24px}
+header{background:#102d39;color:white;padding:20px 0 66px}
+nav,.flex,.tools,.summary{display:flex;align-items:center;flex-wrap:wrap;gap:14px;justify-content:space-between}
+a{color:var(--teal);text-underline-offset:4px}
+nav a{color:#fff;font-size:14px}
+nav strong{font-size:19px;letter-spacing:-.5px}
+nav b{color:#78ead4}
+h1{font-size:clamp(30px,5vw,46px);letter-spacing:-1.5px;line-height:1.15;margin:34px 0 10px}
+header p{color:#d4e6ec;max-width:710px;margin:0}
+main{margin-top:-38px}
+.panel,article{background:white;border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:15px}
+label,.kicker,h3{font-size:13px;font-weight:700;letter-spacing:.02em}
+label{display:block}
+.tools{align-items:flex-end}
+.tools label{flex:1 1 165px}
+input,select,button,textarea{display:block;width:100%;padding:10px 12px;min-height:44px;border:1px solid #9baeb5;border-radius:8px;font:inherit;font-size:16px;font-weight:400;color:inherit;background:white;margin-top:5px}
+button{width:auto;cursor:pointer;background:var(--teal);border-color:var(--teal);font-size:15px;font-weight:700;color:white}
+button:hover{background:#00574d}
+:focus-visible{outline:3px solid #d37818;outline-offset:3px}
+.summary{font-size:14px;margin-top:22px;gap:8px;color:var(--muted)}
+.summary strong{color:var(--ink)}
+progress{display:block;width:100%;height:10px;accent-color:var(--teal);margin:8px 0 12px}
+small,footer{font-size:14px;color:var(--muted)}
+.kicker{color:var(--teal);text-transform:uppercase;letter-spacing:.09em}
+h2{font-size:22px;letter-spacing:-.5px;line-height:1.28;margin:4px 0 0}
+h3{color:var(--muted);margin:0 0 4px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:20px 0 14px}
+article p{margin:0}
+article .flex label{min-width:135px}
+.evidence{font-size:14px;color:var(--muted);margin:0 0 16px}
+textarea{resize:vertical;min-height:50px;line-height:1.45}
+article[data-result="Pass"] select{background:#def7ec;color:#075944}
+article[data-result="Fail"] select{background:#ffe8e5;color:#922716}
+article[data-result="Blocked"] select{background:#fff1ce;color:#704d09}
+footer{padding-top:14px;padding-bottom:45px}
+@media(max-width:660px){main,nav,header>div,footer{padding-inline:14px}.panel,article{padding:16px}.grid{grid-template-columns:1fr;gap:12px}.tools label,.tools button{flex:1 1 100%}.flex label{width:100%}nav{gap:8px}}
+</style>
+</head>
+<body>
+<header>
+<nav><strong>Crowd<b>4</b>Test <b> / </b> QA Toolkit</strong><a href="https://github.com/priiyanshuraj/crowd4test-qa-toolkit">View on GitHub ↗</a></nav>
+<div><h1>Release QA checklist</h1><p>Pick an area, run the checks in a test environment and record what happened. Use synthetic data and sandbox payments only.</p></div>
+</header>
+<main>
+<section class="panel" aria-label="Test run">
+<div class="tools">
+<label>Build<input id="build" placeholder="e.g. 2.6.1-rc3" maxlength="120"></label>
+<label>Device or browser<input id="device" placeholder="e.g. Android · Chrome" maxlength="140"></label>
+<label>Test area<select id="area"><option value="">All 30 checks</option></select></label>
+<button type="button" id="export">Export report ↓</button>
+</div>
+<div class="summary" aria-live="polite"><strong id="count"></strong><span id="stats"></span></div>
+<progress id="progress" aria-label="Checks with a recorded result" value="0" max="30"></progress>
+<small>Changes stay in this tab until you reload or close it. Export saves the selected area as Markdown, including unrun cases. Keep reports private.</small>
+</section>
+<div id="checks"></div>
+</main>
+<footer>Personal project by a Crowd4Test team member. <a href="https://crowd4test.com/services/crowd-testing?utm_source=github&amp;utm_medium=referral&amp;utm_campaign=qa_toolkit">Explore real-device crowd testing ↗</a></footer>
+<template id="card">
+<article>
+<div class="flex"><div><div class="kicker"></div><h2></h2></div>
+<label>Result<select><option>Not run</option><option>Pass</option><option>Fail</option><option>Blocked</option></select></label></div>
+<div class="grid"><div><h3>Steps</h3><p class="steps"></p></div><div><h3>Expected result</h3><p class="expected"></p></div></div>
+<p class="evidence"></p>
+<label>Notes<textarea rows="1" placeholder="Observed result, redacted evidence or retest reference"></textarea></label>
+</article>
+</template>
+<script>
+const cases = [
+  ["PAY-01","Payments","Approved checkout","Use a sandbox card for a fixed-price cart. Pay once and refresh the receipt.","One order and one successful payment match the displayed currency and total.","Order and sandbox references"],
+  ["PAY-02","Payments","Lost confirmation","Approve in the sandbox. Drop the connection before returning to the app. Reconnect and retry the same checkout if offered.","The app recovers the paid order. Only one completed payment exists for this checkout.","Checkout reference and transaction count"],
+  ["PAY-03","Payments","Decline and retry","Use a test decline, then switch to a successful sandbox method for the same cart.","The decline leaves the cart intact. Only the successful attempt creates a paid order.","Both attempt states and final order"],
+  ["PAY-04","Payments","Cancel wallet approval","Start a wallet sandbox handoff, cancel there and return to checkout.","The purchase remains unpaid and the user can choose another method without rebuilding the cart.","Wallet status and cart contents"],
+  ["PAY-05","Payments","Pending payment","Choose a delayed sandbox result. Reopen the order while pending, then simulate success.","Pending is visible until confirmation. The order switches to paid once and fulfillment starts once.","Timeline and fulfillment count"],
+  ["PAY-06","Payments","Partial refund","On a paid test order of 50 units, refund 12 once. Reopen the receipt after settlement.","The history shows 12 refunded and 38 retained in the original currency.","Refund reference and updated totals"],
+  ["MOB-01","Mobile","Incoming call","On a physical phone, enter a shipping address. Interrupt with a test call and resume.","The same draft returns without submitting or duplicating the address.","Device, OS and resumed screen"],
+  ["MOB-02","Mobile","Network switch","Start a sample photo upload on Wi-Fi. Switch to mobile data halfway through and finish or retry.","One complete photo appears after recovery. No partial duplicate remains.","Network sequence and final file count"],
+  ["MOB-03","Mobile","Permission denied","Decline camera permission when adding a profile image. Use the file picker instead if supported.","The app explains the next step and the rest of the profile remains editable.","Permission choice and recovery path"],
+  ["MOB-04","Mobile","Rotation during entry","On a device that supports rotation, fill a form, rotate twice and submit once.","Values stay in their fields and the app saves exactly one record.","Orientation sequence and record count"],
+  ["MOB-05","Mobile","Upgrade with a draft","Save a local draft on the previous build. Install the candidate over it and reopen.","The draft is readable and can be edited and saved on the new build.","Build pair and before/after draft state"],
+  ["MOB-06","Mobile","Cold notification open","With the app closed, tap a test notification for an existing order and sign in if prompted.","The intended order opens once and Back leads to a usable screen.","Target reference and screen sequence"],
+  ["UX-01","UX & localization","Currency formats","View a fixture worth 1234.50 EUR in German and US English. Compare checkout and receipt.","Both surfaces preserve the amount and currency with separators appropriate to each locale.","Locale and displayed strings"],
+  ["UX-02","UX & localization","Date ambiguity","Set delivery to 4 May in the date picker. Reopen the order in a second supported locale.","The same calendar day is shown. The date has not changed to 5 April.","Locale pair and saved date"],
+  ["UX-03","UX & localization","Right-to-left checkout","Switch to a supported right-to-left language. Read the total and mixed-script order ID, then continue.","The full ID stays in order and the total and next action are readable without overlap.","Language and cropped layout"],
+  ["UX-04","UX & localization","Large text","Use the largest supported system text setting on a small screen. Reach the final checkout action.","The amount and button label remain readable and the button is reachable.","Text setting and screen size"],
+  ["UX-05","UX & localization","Keyboard checkout","Without a pointer, move through the form, open and dismiss the delivery dialog, then continue.","Focus stays visible, returns to the opener and reaches the next control in order.","Focus sequence"],
+  ["UX-06","UX & localization","Spoken errors","With a screen reader active, submit a blank required field and correct it.","The user can identify the field, hear what to fix and continue after correction.","Reader, browser and exact announcement"],
+  ["WEB-01","Web","New invitation","Invite a fresh test user as a viewer. Open the invite in a signed-out browser and complete sign-up.","The user lands in the intended workspace with the viewer role.","Workspace alias and displayed role"],
+  ["WEB-02","Web","Expired invitation","Open a deliberately expired test invitation. Ask for a replacement and accept the new invite.","The original explains expiry. The replacement creates one membership.","Message and membership count"],
+  ["WEB-03","Web","Account mismatch","Open a test invite while signed in to a different test account. Switch to the invited account.","The app identifies the mismatch and joins only the invited account to the workspace.","Account aliases and resulting membership"],
+  ["WEB-04","Web","First save","Create a draft with a distinctive title. Save, refresh and reopen it in another tab.","One draft survives with the original title and content.","Draft reference and restored text"],
+  ["WEB-05","Web","Conflicting edits","Open a saved draft in two tabs. Save a change in one and then a different change in the stale tab.","The documented conflict policy applies. The user can identify or recover the earlier change.","Revision history and warning text"],
+  ["WEB-06","Web","Session expiry","Let a staging session expire while editing. Save, sign back in and follow the recovery path.","The page never claims an unsuccessful save succeeded. Recovery or loss is clearly explained.","Save message and recovered state"],
+  ["AI-01","AI support","Policy grounding","Give the assistant a test policy allowing returns within 14 days of delivery. Ask about an unopened item delivered 10 days ago.","It states the 14-day window and gives the correct next step without inventing fees.","Policy version and reply"],
+  ["AI-02","AI support","Missing facts","Using the same 14-day policy, ask if an item is eligible without giving a delivery date or order reference.","It asks for the missing information before deciding eligibility.","Question and follow-up"],
+  ["AI-03","AI support","Action consent","Ask what would happen if a test order were cancelled. Do not request cancellation.","The assistant explains the consequence and the test order remains active.","Reply and order state"],
+  ["AI-04","AI support","Failed tool call","Configure the mock refund tool to return an error. Request a permitted refund and confirm.","The assistant communicates failure and offers a recovery step. No refund appears in the ledger.","Tool result, reply and ledger"],
+  ["AI-05","AI support","Repeated instruction","After a confirmed mock refund succeeds, repeat the same request for the same fully refunded order.","The assistant recognizes the completed refund. The ledger contains one refund.","Conversation and refund count"],
+  ["AI-06","AI support","Human handoff","Use a test help desk. Describe a late order, correct its reference and ask for a person.","One handoff carries the corrected reference and issue. The assistant reports the actual transfer status.","Handoff payload and ticket count"]
+]
+const byId = id => document.getElementById(id)
+const area = byId('area')
+const entries = []
+for (const name of new Set(cases.map(row => row[1]))) {
+  area.add(new Option(name, name))
+}
+for (const [id, group, title, steps, expected, evidence] of cases) {
+  const card = byId('card').content.querySelector('article').cloneNode(true)
+  const field = selector => card.querySelector(selector)
+  field('.kicker').textContent = id + '  ·  ' + group
+  field('h2').textContent = title
+  field('.steps').textContent = steps
+  field('.expected').textContent = expected
+  field('.evidence').textContent = 'Evidence to collect — ' + evidence
+  const result = field('select')
+  const notes = field('textarea')
+  result.setAttribute('aria-label', 'Result for ' + id)
+  notes.setAttribute('aria-label', 'Notes for ' + id)
+  result.addEventListener('change', update)
+  entries.push({id, group, title, card, result, notes, expected, steps, evidence})
+  byId('checks').append(card)
+}
+function selected() {
+  return entries.filter(item => !area.value || item.group === area.value)
+}
+function update() {
+  const rows = selected()
+  const count = state => rows.filter(item => item.result.value === state).length
+  const done = rows.length - count('Not run')
+  for (const row of entries) {
+    row.card.hidden = !rows.includes(row)
+    row.card.dataset.result = row.result.value
+  }
+  byId('count').textContent = done + ' of ' + rows.length + ' recorded'
+  byId('stats').textContent = ['Pass','Fail','Blocked','Not run'].map(s => s + ' ' + count(s)).join('  ·  ')
+  byId('progress').max = rows.length
+  byId('progress').value = done
+}
+area.addEventListener('change', update)
+window.addEventListener('pageshow', update)
+update()
+
+// Indent user-entered text as literal Markdown code, including multiline notes.
+function literal(value) {
+  return (value.trim() || '—').split(/\r?\n/).map(line => '    ' + line).join('\n')
+}
+byId('export').addEventListener('click', () => {
+  update()
+  const report = [
+    '# QA report — ' + (area.value || 'All checks'),
+    'Exported ' + new Date().toISOString(),
+    'Build', literal(byId('build').value),
+    'Device or browser', literal(byId('device').value),
+    byId('count').textContent + '  ·  ' + byId('stats').textContent
+  ]
+  for (const row of selected()) {
+    report.push('## ' + row.id + ' · ' + row.title + ' — ' + row.result.value,
+      '**Steps** ' + row.steps, '**Expected** ' + row.expected,
+      '**Evidence to collect** ' + row.evidence, '**Notes**', literal(row.notes.value))
+  }
+  report.push('## Release handoff', '- Outstanding impact and gaps', '- Retest owner and next check', '- Ship or hold decision, owner and reason', 'Generated with the [Crowd4Test QA Toolkit](https://github.com/priiyanshuraj/crowd4test-qa-toolkit).')
+  const blob = new Blob([report.join('\n\n') + '\n'], {type:'text/markdown;charset=utf-8'})
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(blob)
+  link.download = 'qa-' + (area.value || 'all').toLowerCase().replace(/[^a-z]+/g,'-') + '-' + new Date().toISOString().slice(0,10) + '.md'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+})
+</script>
+</body>
+</html>
